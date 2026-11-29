@@ -1,0 +1,2067 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>1천만 픽셀 브레이커: 골드 픽셀 헌터</title>
+  <style>
+    :root {
+      --bg-deep: #050811;
+      --bg-panel: rgba(15, 23, 42, 0.92);
+      --bg-card: rgba(15, 23, 42, 0.96);
+      --bg-card-hover: rgba(30, 41, 59, 0.98);
+      --border-subtle: rgba(148, 163, 184, 0.24);
+      --border-cyan: rgba(56, 189, 248, 0.45);
+      --border-gold: rgba(250, 204, 21, 0.65);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-gold: #facc15;
+      --accent-emerald: #34d399;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 상단 고정 HUD 바 */
+    .top-hud {
+      flex-shrink: 0;
+      height: 50px;
+      padding: 0 12px;
+      background: linear-gradient(180deg, rgba(9, 13, 22, 0.96) 0%, rgba(15, 23, 42, 0.9) 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 20;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #facc15, #ea580c);
+      color: #090d16;
+      font-weight: 900;
+      font-size: 11px;
+      padding: 4px 7px;
+      border-radius: 7px;
+      letter-spacing: -0.4px;
+      box-shadow: 0 2px 8px rgba(250, 204, 21, 0.35);
+      flex-shrink: 0;
+    }
+
+    .brand-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-stats-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(9, 13, 22, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-pill.gold {
+      border-color: var(--border-gold);
+      color: var(--accent-gold);
+    }
+
+    .stat-pill.cyan {
+      border-color: var(--border-cyan);
+      color: var(--accent-cyan);
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: rgba(30, 41, 59, 0.94);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.14s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(51, 65, 85, 0.98);
+      border-color: var(--accent-cyan);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .hud-btn.primary {
+      background: rgba(14, 116, 144, 0.55);
+      border-color: var(--border-cyan);
+      color: #bae6fd;
+    }
+
+    .hud-btn.icon-only {
+      width: 30px;
+      padding: 0;
+      font-size: 14px;
+    }
+
+    /* 중앙 메인 뷰포트 영역 */
+    .viewport-stage {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      background-color: var(--bg-deep);
+      overflow: hidden;
+    }
+
+    #world-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    #world-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* 우상단 플로팅 드래그 미니맵 패널 */
+    .minimap-panel {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 194px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 8px;
+      z-index: 15;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .minimap-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+    }
+
+    .minimap-gps {
+      color: var(--accent-emerald);
+      font-variant-numeric: tabular-nums;
+      font-size: 10px;
+    }
+
+    .minimap-frame {
+      width: 176px;
+      height: 110px;
+      margin: 0 auto;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: #03060c;
+      cursor: move;
+      position: relative;
+    }
+
+    #minimap-canvas {
+      width: 176px;
+      height: 110px;
+      display: block;
+    }
+
+    .minimap-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* 첫 시작 안내 배너 */
+    .intro-banner {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(9, 13, 22, 0.92);
+      border: 1px solid var(--border-gold);
+      border-radius: 16px;
+      padding: 18px 24px;
+      text-align: center;
+      z-index: 12;
+      pointer-events: none;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      max-width: 90vw;
+    }
+
+    .intro-banner.hidden {
+      opacity: 0;
+      transform: translate(-50%, -46%);
+    }
+
+    .intro-pill {
+      display: inline-block;
+      background: rgba(250, 204, 21, 0.16);
+      border: 1px solid rgba(250, 204, 21, 0.5);
+      color: var(--accent-gold);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .intro-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: #ffffff;
+      margin-bottom: 5px;
+    }
+
+    .intro-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* 위치 확인 모드 상단 플로팅 배너 */
+    .inspect-banner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(9, 13, 22, 0.95);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      z-index: 30;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 16px rgba(250, 204, 21, 0.25);
+      max-width: calc(100vw - 220px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .inspect-banner.open {
+      display: flex;
+    }
+
+    .inspect-text {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent-gold);
+      white-space: nowrap;
+    }
+
+    .inspect-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .inspect-btn {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: rgba(30, 41, 59, 0.95);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .inspect-btn:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(51, 65, 85, 0.98);
+    }
+
+    .inspect-btn.gold {
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #090d16;
+      border: none;
+    }
+
+    /* 하단 5종 업그레이드 한눈에 보기 독 */
+    .upgrade-dock {
+      flex-shrink: 0;
+      width: 100%;
+      background: rgba(9, 13, 22, 0.96);
+      border-top: 1px solid var(--border-subtle);
+      padding: 7px 10px;
+      z-index: 20;
+      box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .upgrade-grid {
+      max-width: 1160px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      width: 100%;
+    }
+
+    .upgrade-card {
+      min-width: 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .upgrade-card:hover {
+      background: var(--bg-card-hover);
+      border-color: rgba(56, 189, 248, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .card-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .card-name {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-lvl {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 1px 5px;
+      border-radius: 5px;
+      flex-shrink: 0;
+    }
+
+    .card-desc {
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-stat {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent-emerald);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .buy-btn {
+      appearance: none;
+      width: 100%;
+      height: 28px;
+      border: none;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #090d16;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.28);
+      transition: all 0.14s ease;
+    }
+
+    .buy-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #fde047, #fbbf24);
+      box-shadow: 0 4px 12px rgba(250, 204, 21, 0.45);
+    }
+
+    .buy-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .buy-btn:disabled {
+      background: rgba(30, 41, 59, 0.9);
+      color: #64748b;
+      border: 1px solid rgba(71, 85, 105, 0.4);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* 승리 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 14, 0.86);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 390px;
+      background: #0f172a;
+      border: 2px solid var(--border-gold);
+      border-radius: 20px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(250, 204, 21, 0.25);
+    }
+
+    .modal-crown {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 10px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #facc15, #ea580c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      box-shadow: 0 8px 20px rgba(250, 204, 21, 0.4);
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--accent-gold);
+      margin-bottom: 6px;
+    }
+
+    .modal-subtitle {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+
+    .modal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      background: #060a14;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: left;
+      margin-bottom: 16px;
+    }
+
+    .modal-stat-label {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .modal-stat-val {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .locate-btn {
+      appearance: none;
+      flex: 1;
+      height: 42px;
+      border: 1px solid var(--border-cyan);
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.9), rgba(30, 58, 138, 0.95));
+      color: #e0f2fe;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.25);
+      transition: all 0.14s ease;
+    }
+
+    .locate-btn:hover {
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.98), rgba(37, 99, 235, 0.98));
+      border-color: var(--accent-cyan);
+    }
+
+    .locate-btn:active {
+      transform: scale(0.97);
+    }
+
+    .restart-btn {
+      appearance: none;
+      flex: 1;
+      height: 42px;
+      border: none;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #090d16;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+      transition: transform 0.14s ease;
+    }
+
+    .restart-btn:hover {
+      background: linear-gradient(135deg, #fde047, #fbbf24);
+    }
+
+    .restart-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* 모바일 반응형 컴팩트 조정 */
+    @media (max-width: 768px) {
+      .brand-sub, .hide-mobile {
+        display: none;
+      }
+      .top-hud {
+        height: 44px;
+        padding: 0 8px;
+        gap: 4px;
+      }
+      .brand-title {
+        font-size: 11.5px;
+      }
+      .stat-pill {
+        padding: 3px 6px;
+        font-size: 10.5px;
+      }
+      .hud-btn {
+        height: 26px;
+        padding: 0 6px;
+        font-size: 10px;
+      }
+      .hud-btn.icon-only {
+        width: 26px;
+      }
+      .minimap-panel {
+        width: 136px;
+        padding: 6px;
+        top: 8px;
+        right: 8px;
+      }
+      .minimap-frame, #minimap-canvas {
+        width: 122px;
+        height: 76px;
+      }
+      .upgrade-dock {
+        padding: 5px;
+      }
+      .upgrade-grid {
+        gap: 4px;
+      }
+      .upgrade-card {
+        padding: 5px 4px;
+        gap: 3px;
+      }
+      .card-icon {
+        display: none;
+      }
+      .card-name {
+        font-size: 9.5px;
+      }
+      .card-lvl {
+        font-size: 8.5px;
+        padding: 1px 3px;
+      }
+      .card-desc {
+        display: none;
+      }
+      .card-stat {
+        font-size: 8.5px;
+      }
+      .buy-btn {
+        height: 24px;
+        font-size: 9.5px;
+      }
+      .inspect-banner {
+        top: 8px;
+        left: 8px;
+        transform: none;
+        max-width: calc(100vw - 154px);
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .inspect-text {
+        font-size: 10.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 상단 고정 HUD 바 -->
+  <header class="top-hud" id="top-hud">
+    <div class="hud-brand">
+      <div class="brand-badge">1천만 PX</div>
+      <div class="brand-title-wrap">
+        <div class="brand-title">1천만 픽셀 브레이커: 골드 픽셀 헌터</div>
+        <div class="brand-sub">4,000 × 2,500 그리드 속 숨겨진 골드 픽셀을 찾아라</div>
+      </div>
+    </div>
+
+    <div class="hud-stats-group">
+      <div class="stat-pill gold">
+        <span>💰</span>
+        <span id="hud-money">0 G</span>
+      </div>
+      <div class="stat-pill cyan">
+        <span>🧩</span>
+        <span id="hud-broken">0 / 10,000,000</span>
+      </div>
+      <div class="stat-pill hide-mobile">
+        <span>⚪</span>
+        <span id="hud-balls">0 / 120</span>
+      </div>
+    </div>
+
+    <div class="hud-controls">
+      <button class="hud-btn primary" onclick="toggleFullMapView()">
+        <span>🗺️</span>
+        <span id="view-toggle-label">확대 보기</span>
+      </button>
+      <button class="hud-btn icon-only" onclick="adjustZoom(1.4)" title="확대">+</button>
+      <button class="hud-btn icon-only" onclick="adjustZoom(1 / 1.4)" title="축소">−</button>
+      <button class="hud-btn icon-only" id="btn-sound" onclick="toggleSound()" title="효과음 켜기/끄기">🔊</button>
+    </div>
+  </header>
+
+  <!-- 중앙 메인 캔버스 뷰포트 -->
+  <main class="viewport-stage" id="viewport-stage">
+    <canvas id="world-canvas"></canvas>
+
+    <!-- 우상단 플로팅 드래그 미니맵 -->
+    <aside class="minimap-panel">
+      <div class="minimap-header">
+        <span>🗺️ 탐색 지도 (드래그)</span>
+        <span class="minimap-gps" id="hud-gps">+0 G/초</span>
+      </div>
+      <div class="minimap-frame" id="minimap-frame" title="드래그하거나 클릭하여 화면 이동">
+        <canvas id="minimap-canvas" width="200" height="125"></canvas>
+      </div>
+      <div class="minimap-footer">
+        <span id="hud-coord">2000, 1250</span>
+        <span id="hud-fps">60 FPS</span>
+      </div>
+    </aside>
+
+    <!-- 첫 시작 안내 오버레이 -->
+    <div class="intro-banner" id="intro-banner">
+      <div class="intro-pill">TAP ANYWHERE TO LAUNCH</div>
+      <div class="intro-title">맵의 원하는 지점을 터치해 첫 번째 공을 소환하세요!</div>
+      <div class="intro-desc">
+        직접 터치로는 픽셀이 파괴되지 않으며 오직 바운스 공만 픽셀을 부숩니다.<br />
+        위치 힌트 없이 1천만 픽셀 어딘가에 숨겨진 <strong>골드 픽셀</strong>을 찾아내세요!
+      </div>
+    </div>
+
+    <!-- 골드 픽셀 위치 확인 모드 상단 플로팅 배너 -->
+    <div class="inspect-banner" id="inspect-banner">
+      <span class="inspect-text" id="inspect-coord-text">👑 골드 픽셀 발견 위치: (0, 0)</span>
+      <div class="inspect-btns">
+        <button class="inspect-btn" onclick="reopenVictoryModal()">🏆 결과창 다시 열기</button>
+        <button class="inspect-btn gold" onclick="restartGame()">🔄 새 게임</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 하단 5종 업그레이드 한눈에 보기 독 -->
+  <section class="upgrade-dock" id="upgrade-dock">
+    <div class="upgrade-grid" id="upgrade-grid"></div>
+  </section>
+
+  <!-- 골드 픽셀 발견 승리 모달 -->
+  <div class="modal-backdrop" id="victory-modal">
+    <div class="modal-card">
+      <div class="modal-crown">👑</div>
+      <div class="modal-title">골드 픽셀 발견 완료!</div>
+      <div class="modal-subtitle">
+        1천만(4,000 × 2,500) 픽셀 속에서 단 하나뿐인 황금 픽셀을 파괴했습니다!
+      </div>
+      <div class="modal-grid">
+        <div>
+          <span class="modal-stat-label">총 소요 시간</span>
+          <span class="modal-stat-val" id="res-time">00분 00초</span>
+        </div>
+        <div>
+          <span class="modal-stat-label">파괴한 픽셀 수</span>
+          <span class="modal-stat-val" id="res-broken" style="color: #38bdf8;">0 px</span>
+        </div>
+        <div>
+          <span class="modal-stat-label">누적 획득 골드</span>
+          <span class="modal-stat-val" id="res-gold" style="color: #facc15;">0 G</span>
+        </div>
+        <div>
+          <span class="modal-stat-label">최종 활성 공</span>
+          <span class="modal-stat-val" id="res-balls" style="color: #34d399;">0개</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="locate-btn" onclick="viewGoldenLocation()">📍 위치 보기</button>
+        <button class="restart-btn" onclick="restartGame()">🔄 다시 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 1천만 픽셀 브레이커: 골드 픽셀 헌터 (4,000 x 2,500 = 10,000,000 Pixels)
+     * - 즉시 렌더링 보장: DOMContentLoaded / load / resize / ResizeObserver + 0x0 크기 폴백 처리
+     * - 40 x 25 청크(각 100x100 픽셀) 오프스크린 캔버스 캐싱 + Uint32Array + Dirty Flag (60FPS)
+     * - Web Audio API Polyphony-capped(최대 8음) '딱!' 효과음
+     * - 하단 5종 업그레이드 그리드 + 승리 후 '📍 위치 보기' 정밀 포커싱
+     */
+
+    const WORLD_W = 4000;
+    const WORLD_H = 2500;
+    const CHUNK_SIZE = 100;
+    const CHUNKS_X = 40;
+    const CHUNKS_Y = 25;
+    const TOTAL_CHUNKS = CHUNKS_X * CHUNKS_Y; // 1,000 청크
+    const TOTAL_PIXELS = WORLD_W * WORLD_H;   // 10,000,000 픽셀
+    const MAX_ACTIVE_BALLS = 120;
+
+    function packABGR(r, g, b, a = 255) {
+      return ((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+    }
+
+    const GOLD_PIXEL_ABGR = packABGR(250, 204, 21, 255);
+    const EMPTY_PIXEL_ABGR = packABGR(5, 8, 17, 255);
+
+    const chunks = new Array(TOTAL_CHUNKS).fill(null);
+    const minimapBrokenCount = new Uint16Array(TOTAL_CHUNKS);
+    let minimapDirty = true;
+
+    let goldX = 2000;
+    let goldY = 1250;
+
+    let game = {
+      money: 0,
+      totalGoldEarned: 0,
+      brokenPixels: 0,
+      started: false,
+      cleared: false,
+      inspectingGold: false,
+      startTime: 0,
+      soundOn: true,
+      upgrades: {
+        ballCount: 0,   // 1. 공 추가
+        ballSpeed: 0,   // 2. 공 속도
+        ballPower: 0,   // 3. 공 파괴력
+        pixelValue: 0,  // 4. 픽셀 가치
+        ballSplit: 0    // 5. 공 충돌 분열
+      }
+    };
+
+    const UPGRADE_LIST = [
+      {
+        key: 'ballCount',
+        icon: '⚪',
+        name: '공 추가',
+        desc: '영구 바운스 공 +1개',
+        baseCost: 12,
+        mult: 1.35,
+        max: 60,
+        stat: (l) => `기본 공 ${game.started ? l + 1 : 0}개`
+      },
+      {
+        key: 'ballSpeed',
+        icon: '⚡',
+        name: '공 속도',
+        desc: '이동·반사 속도 +18%',
+        baseCost: 18,
+        mult: 1.42,
+        max: 45,
+        stat: (l) => `속도 ${100 + l * 18}%`
+      },
+      {
+        key: 'ballPower',
+        icon: '💥',
+        name: '공 파괴력',
+        desc: '충돌 반경·광역 파괴',
+        baseCost: 35,
+        mult: 1.55,
+        max: 30,
+        stat: (l) => `반경 ${(1 + l * 0.65).toFixed(1)}px`
+      },
+      {
+        key: 'pixelValue',
+        icon: '💎',
+        name: '픽셀 가치',
+        desc: '획득 골드 배율 +65%',
+        baseCost: 24,
+        mult: 1.48,
+        max: 50,
+        stat: (l) => `골드 x${(1 + l * 0.65).toFixed(2)}`
+      },
+      {
+        key: 'ballSplit',
+        icon: '🧬',
+        name: '공 충돌 분열',
+        desc: '공 충돌 시 2개로 분열',
+        baseCost: 50,
+        mult: 1.62,
+        max: 25,
+        stat: (l) => l === 0 ? '미해금' : `분열 ${Math.min(100, l * 8)}%`
+      }
+    ];
+
+    let camera = {
+      x: WORLD_W * 0.5,
+      y: WORLD_H * 0.5,
+      zoom: 0.25,
+      isFullView: true,
+      targetX: null,
+      targetY: null,
+      targetZoom: null
+    };
+
+    let balls = [];
+    let particles = [];
+    let recentEarnings = [];
+
+    const viewportStage = document.getElementById('viewport-stage');
+    const worldCanvas = document.getElementById('world-canvas');
+    const wCtx = worldCanvas.getContext('2d', { alpha: false });
+    const minimapCanvas = document.getElementById('minimap-canvas');
+    const mCtx = minimapCanvas.getContext('2d');
+
+    const minimapCache = document.createElement('canvas');
+    minimapCache.width = 200;
+    minimapCache.height = 125;
+    const mCacheCtx = minimapCache.getContext('2d');
+
+    // 뷰포트 논리 픽셀 크기 측정 (0x0 폴백 보장)
+    let stageCssW = Math.max(320, window.innerWidth || 800);
+    let stageCssH = Math.max(200, (window.innerHeight || 600) - 140);
+
+    function measureStageDimensions() {
+      const rect = viewportStage ? viewportStage.getBoundingClientRect() : null;
+      const rawW = rect && rect.width > 0 ? rect.width : window.innerWidth;
+      const rawH = rect && rect.height > 0 ? rect.height : Math.max(200, window.innerHeight - 140);
+
+      stageCssW = Math.max(100, rawW || 800);
+      stageCssH = Math.max(100, rawH || 460);
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.floor(stageCssW * dpr);
+      const targetH = Math.floor(stageCssH * dpr);
+
+      if (worldCanvas.width !== targetW || worldCanvas.height !== targetH) {
+        worldCanvas.width = targetW;
+        worldCanvas.height = targetH;
+      }
+    }
+
+    // ==========================================
+    // Web Audio API: Polyphony-capped(최대 8음) '딱!' 효과음
+    // ==========================================
+    let audioCtx = null;
+    let snapNoiseBuffer = null;
+    let activeVoices = 0;
+    const MAX_CONCURRENT_VOICES = 8;
+    let lastSoundTime = 0;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const len = Math.floor(audioCtx.sampleRate * 0.016);
+        snapNoiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const ch = snapNoiseBuffer.getChannelData(0);
+        for (let i = 0; i < lengthCheck(len); i++) {
+          ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+        }
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function lengthCheck(len) {
+      return Math.max(1, len);
+    }
+
+    function playTtakSound(pitchOffset = 0) {
+      if (!game.soundOn) return;
+      if (activeVoices >= MAX_CONCURRENT_VOICES) return;
+      try {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        if (now - lastSoundTime < 0.022) return;
+        lastSoundTime = now;
+
+        activeVoices++;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+
+        const startF = 1520 + (Math.random() * 260 - 130) + pitchOffset;
+        osc.frequency.setValueAtTime(startF, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.02);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.024);
+
+        osc.onended = () => {
+          activeVoices = Math.max(0, activeVoices - 1);
+        };
+
+        if (snapNoiseBuffer) {
+          const src = audioCtx.createBufferSource();
+          src.buffer = snapNoiseBuffer;
+
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(2200 + pitchOffset, now);
+          filter.Q.setValueAtTime(3.0, now);
+
+          const nGain = audioCtx.createGain();
+          nGain.gain.setValueAtTime(0.12, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
+
+          src.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(audioCtx.destination);
+          src.start(now);
+        }
+      } catch (e) {
+        activeVoices = Math.max(0, activeVoices - 1);
+      }
+    }
+
+    function playUiSound(freq = 640) {
+      if (!game.soundOn) return;
+      try {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.065);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } catch (e) {}
+    }
+
+    function playVictorySound() {
+      if (!game.soundOn) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, idx) => {
+        setTimeout(() => playUiSound(n), idx * 115);
+      });
+    }
+
+    function toggleSound() {
+      game.soundOn = !game.soundOn;
+      if (game.soundOn) {
+        ensureAudio();
+        playTtakSound(180);
+      }
+      document.getElementById('btn-sound').textContent = game.soundOn ? '🔊' : '🔇';
+    }
+
+    // ==========================================
+    // 숫자 포맷터
+    // ==========================================
+    function formatNum(n) {
+      if (n < 1000) return Math.floor(n).toLocaleString();
+      const units = ['K', 'M', 'B', 'T', 'Qa'];
+      let idx = -1;
+      let val = n;
+      while (val >= 1000 && idx < units.length - 1) {
+        val /= 1000;
+        idx++;
+      }
+      return val.toFixed(val >= 100 ? 1 : 2) + units[idx];
+    }
+
+    // ==========================================
+    // 1천만 픽셀 청크 엔진 (위치 힌트 없는 순수 기하학 텍스처)
+    // ==========================================
+    function placeHiddenGoldPixel() {
+      goldX = 40 + Math.floor(Math.random() * (WORLD_W - 80));
+      goldY = 40 + Math.floor(Math.random() * (WORLD_H - 80));
+    }
+
+    function isGoldPixel(wx, wy) {
+      return Math.abs(wx - goldX) <= 1 && Math.abs(wy - goldY) <= 1;
+    }
+
+    function computePixelABGR(wx, wy) {
+      if (isGoldPixel(wx, wy)) {
+        return GOLD_PIXEL_ABGR;
+      }
+      const w1 = Math.sin(wx * 0.007) * Math.cos(wy * 0.007);
+      const w2 = Math.sin((wx + wy) * 0.0035);
+      const checker = (((wx >> 4) + (wy >> 4)) & 1) * 7;
+      const grain = (((wx * 73 + wy * 137) & 15) - 8);
+
+      const r = Math.max(14, Math.min(46, (22 + w1 * 10 + checker + (grain >> 1)) | 0));
+      const g = Math.max(24, Math.min(72, (38 + w2 * 14 + checker + (grain >> 1)) | 0));
+      const b = Math.max(50, Math.min(126, (76 + (w1 + w2) * 18 + checker + grain) | 0));
+      return packABGR(r, g, b, 255);
+    }
+
+    function getOrCreateChunk(cx, cy) {
+      const cIdx = cy * CHUNKS_X + cx;
+      let chunk = chunks[cIdx];
+      if (!chunk) {
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = CHUNK_SIZE;
+        offCanvas.height = CHUNK_SIZE;
+        const offCtx = offCanvas.getContext('2d');
+        const imgData = offCtx.createImageData(CHUNK_SIZE, CHUNK_SIZE);
+        const buf32 = new Uint32Array(imgData.data.buffer);
+        const stateArr = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
+
+        const baseWx = cx * CHUNK_SIZE;
+        const baseWy = cy * CHUNK_SIZE;
+        let ptr = 0;
+        for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+          const wy = baseWy + ly;
+          for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+            buf32[ptr++] = computePixelABGR(baseWx + lx, wy);
+          }
+        }
+
+        offCtx.putImageData(imgData, 0, 0);
+        chunk = {
+          canvas: offCanvas,
+          ctx: offCtx,
+          imgData: imgData,
+          buf32: buf32,
+          state: stateArr,
+          dirty: false
+        };
+        chunks[cIdx] = chunk;
+      }
+      return chunk;
+    }
+
+    function isPixelBroken(wx, wy) {
+      if (wx < 0 || wx >= WORLD_W || wy < 0 || wy >= WORLD_H) return true;
+      const cx = (wx / CHUNK_SIZE) | 0;
+      const cy = (wy / CHUNK_SIZE) | 0;
+      const chunk = chunks[cy * CHUNKS_X + cx];
+      if (!chunk) return false;
+      const lx = wx - cx * CHUNK_SIZE;
+      const ly = wy - cy * CHUNK_SIZE;
+      return chunk.state[ly * CHUNK_SIZE + lx] === 1;
+    }
+
+    function breakPixel(wx, wy, spawnFx = true) {
+      if (game.cleared) return false;
+      if (wx < 0 || wx >= WORLD_W || wy < 0 || wy >= WORLD_H) return false;
+
+      const cx = (wx / CHUNK_SIZE) | 0;
+      const cy = (wy / CHUNK_SIZE) | 0;
+      const cIdx = cy * CHUNKS_X + cx;
+      const chunk = getOrCreateChunk(cx, cy);
+
+      const lx = wx - cx * CHUNK_SIZE;
+      const ly = wy - cy * CHUNK_SIZE;
+      const pIdx = ly * CHUNK_SIZE + lx;
+
+      if (chunk.state[pIdx] === 1) return false;
+
+      chunk.state[pIdx] = 1;
+      chunk.buf32[pIdx] = EMPTY_PIXEL_ABGR;
+      chunk.dirty = true;
+
+      game.brokenPixels++;
+      minimapBrokenCount[cIdx]++;
+      minimapDirty = true;
+
+      const valMult = 1 + game.upgrades.pixelValue * 0.65;
+      const earned = 1 * valMult;
+      game.money += earned;
+      game.totalGoldEarned += earned;
+      recentEarnings.push({ t: performance.now(), amt: earned });
+
+      const hitGold = isGoldPixel(wx, wy);
+
+      if (spawnFx && particles.length < 120) {
+        const count = hitGold ? 50 : 1;
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = hitGold ? (15 + Math.random() * 60) : (10 + Math.random() * 22);
+          particles.push({
+            x: wx + 0.5,
+            y: wy + 0.5,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            life: hitGold ? 1.2 : 0.28,
+            maxLife: hitGold ? 1.2 : 0.28,
+            color: hitGold ? '#facc15' : '#38bdf8'
+          });
+        }
+      }
+
+      playTtakSound((game.brokenPixels % 16) * 14);
+
+      if (hitGold) {
+        triggerVictory();
+        return true;
+      }
+      return true;
+    }
+
+    function breakRadius(cx, cy, radius, spawnFx = true) {
+      const minX = Math.max(0, Math.floor(cx - radius));
+      const maxX = Math.min(WORLD_W - 1, Math.ceil(cx + radius));
+      const minY = Math.max(0, Math.floor(cy - radius));
+      const maxY = Math.min(WORLD_H - 1, Math.ceil(cy + radius));
+      const rSq = radius * radius;
+      let broke = false;
+
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const dx = (x + 0.5) - cx;
+          const dy = (y + 0.5) - cy;
+          if (dx * dx + dy * dy <= rSq) {
+            if (breakPixel(x, y, spawnFx)) broke = true;
+          }
+        }
+      }
+      return broke;
+    }
+
+    // ==========================================
+    // 바운스 공 물리 & 공 충돌 분열 시스템
+    // ==========================================
+    function spawnBall(x, y, angle = Math.random() * Math.PI * 2, isSplitClone = false) {
+      if (balls.length >= MAX_ACTIVE_BALLS) return;
+      const spd = 55 * (1 + game.upgrades.ballSpeed * 0.18);
+      balls.push({
+        x,
+        y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        hue: (balls.length * 41) % 360,
+        splitCooldown: isSplitClone ? 0.65 : 0.2
+      });
+    }
+
+    function syncPermanentBalls(originX, originY) {
+      if (!game.started) return;
+      const target = Math.min(MAX_ACTIVE_BALLS, 1 + game.upgrades.ballCount);
+      while (balls.length < target) {
+        const ref = balls.length > 0 ? balls[balls.length - 1] : { x: originX, y: originY };
+        spawnBall(ref.x, ref.y);
+      }
+    }
+
+    function updateSimulation(dt) {
+      if (!game.started || game.cleared) return;
+
+      const speed = 55 * (1 + game.upgrades.ballSpeed * 0.18);
+      const powerRadius = 1 + game.upgrades.ballPower * 0.65;
+      const ballCollisionRadius = 3.2 + game.upgrades.ballPower * 0.35;
+
+      const steps = Math.min(8, Math.max(2, Math.ceil((speed * dt) / 0.7)));
+      const subDt = dt / steps;
+
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (b.splitCooldown > 0) b.splitCooldown = Math.max(0, b.splitCooldown - dt);
+
+        const mag = Math.hypot(b.vx, b.vy) || 1;
+        b.vx = (b.vx / mag) * speed;
+        b.vy = (b.vy / mag) * speed;
+
+        for (let s = 0; s < steps; s++) {
+          const nx = b.x + b.vx * subDt;
+          const ny = b.y + b.vy * subDt;
+
+          if (nx < 2) {
+            b.x = 2;
+            b.vx = Math.abs(b.vx);
+          } else if (nx >= WORLD_W - 2) {
+            b.x = WORLD_W - 3;
+            b.vx = -Math.abs(b.vx);
+          } else {
+            b.x = nx;
+          }
+
+          if (ny < 2) {
+            b.y = 2;
+            b.vy = Math.abs(b.vy);
+          } else if (ny >= WORLD_H - 2) {
+            b.y = WORLD_H - 3;
+            b.vy = -Math.abs(b.vy);
+          } else {
+            b.y = ny;
+          }
+
+          const gx = b.x | 0;
+          const gy = b.y | 0;
+
+          if (!isPixelBroken(gx, gy)) {
+            const prevGx = (b.x - b.vx * subDt) | 0;
+            const prevGy = (b.y - b.vy * subDt) | 0;
+
+            if (prevGx !== gx && prevGy === gy) {
+              b.vx = -b.vx;
+            } else if (prevGy !== gy && prevGx === gx) {
+              b.vy = -b.vy;
+            } else {
+              if (Math.random() < 0.5) b.vx = -b.vx;
+              else b.vy = -b.vy;
+            }
+
+            const jitter = (Math.random() - 0.5) * 0.24;
+            const cos = Math.cos(jitter);
+            const sin = Math.sin(jitter);
+            const nvx = b.vx * cos - b.vy * sin;
+            const nvy = b.vx * sin + b.vy * cos;
+            b.vx = nvx;
+            b.vy = nvy;
+
+            if (game.upgrades.ballPower === 0) {
+              breakPixel(gx, gy, true);
+            } else {
+              breakRadius(b.x, b.y, powerRadius, true);
+            }
+          }
+        }
+      }
+
+      // 공끼리 충돌 시 반사 및 2개로 분열
+      const splitLvl = game.upgrades.ballSplit;
+      if (splitLvl > 0 && balls.length > 1) {
+        const splitChance = Math.min(1.0, splitLvl * 0.08);
+        const minDist = ballCollisionRadius * 2;
+        const minDistSq = minDist * minDist;
+        const currentCount = balls.length;
+
+        for (let i = 0; i < currentCount; i++) {
+          const b1 = balls[i];
+          for (let j = i + 1; j < currentCount; j++) {
+            const b2 = balls[j];
+            const dx = b2.x - b1.x;
+            const dy = b2.y - b1.y;
+            const dSq = dx * dx + dy * dy;
+
+            if (dSq > 0.001 && dSq < minDistSq) {
+              const dist = Math.sqrt(dSq);
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = (minDist - dist) * 0.5;
+              b1.x -= nx * overlap;
+              b1.y -= ny * overlap;
+              b2.x += nx * overlap;
+              b2.y += ny * overlap;
+
+              const baseAng = Math.atan2(ny, nx);
+              b1.vx = -Math.cos(baseAng) * speed;
+              b1.vy = -Math.sin(baseAng) * speed;
+              b2.vx = Math.cos(baseAng) * speed;
+              b2.vy = Math.sin(baseAng) * speed;
+
+              if (
+                balls.length < MAX_ACTIVE_BALLS &&
+                b1.splitCooldown <= 0 &&
+                b2.splitCooldown <= 0 &&
+                Math.random() < splitChance
+              ) {
+                b1.splitCooldown = 0.85;
+                b2.splitCooldown = 0.85;
+                spawnBall((b1.x + b2.x) * 0.5, (b1.y + b2.y) * 0.5, baseAng + Math.PI * 0.5, true);
+                playUiSound(880);
+              }
+            }
+          }
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    // ==========================================
+    // 가시 영역 계산 & 60FPS 청크 렌더링
+    // ==========================================
+    function getFitMapZoom() {
+      measureStageDimensions();
+      const availW = stageCssW * 0.94;
+      const availH = stageCssH * 0.92;
+      return Math.max(0.04, Math.min(availW / WORLD_W, availH / WORLD_H));
+    }
+
+    function fitFullMap() {
+      camera.x = WORLD_W * 0.5;
+      camera.y = WORLD_H * 0.5;
+      camera.zoom = getFitMapZoom();
+      camera.isFullView = true;
+      const toggleLabel = document.getElementById('view-toggle-label');
+      if (toggleLabel) toggleLabel.textContent = '확대 보기';
+    }
+
+    function renderWorld() {
+      measureStageDimensions();
+
+      const width = worldCanvas.width;
+      const height = worldCanvas.height;
+      const dpr = width / stageCssW;
+      const scale = camera.zoom * dpr;
+      const centerScreenX = width * 0.5;
+      const centerScreenY = height * 0.5;
+
+      wCtx.fillStyle = '#050811';
+      wCtx.fillRect(0, 0, width, height);
+
+      const halfCols = (width / scale) * 0.5;
+      const halfRows = (height / scale) * 0.5;
+      const startCx = Math.max(0, Math.floor((camera.x - halfCols) / CHUNK_SIZE));
+      const endCx = Math.min(CHUNKS_X - 1, Math.floor((camera.x + halfCols) / CHUNK_SIZE));
+      const startCy = Math.max(0, Math.floor((camera.y - halfRows) / CHUNK_SIZE));
+      const endCy = Math.min(CHUNKS_Y - 1, Math.floor((camera.y + halfRows) / CHUNK_SIZE));
+
+      wCtx.imageSmoothingEnabled = false;
+
+      for (let cy = startCy; cy <= endCy; cy++) {
+        const sy = Math.floor((cy * CHUNK_SIZE - camera.y) * scale + centerScreenY);
+        const ey = Math.floor(((cy + 1) * CHUNK_SIZE - camera.y) * scale + centerScreenY);
+        const drawH = Math.max(1, ey - sy);
+
+        for (let cx = startCx; cx <= endCx; cx++) {
+          const sx = Math.floor((cx * CHUNK_SIZE - camera.x) * scale + centerScreenX);
+          const ex = Math.floor(((cx + 1) * CHUNK_SIZE - camera.x) * scale + centerScreenX);
+          const drawW = Math.max(1, ex - sx);
+
+          const chunk = getOrCreateChunk(cx, cy);
+          if (chunk.dirty) {
+            chunk.ctx.putImageData(chunk.imgData, 0, 0);
+            chunk.dirty = false;
+          }
+          wCtx.drawImage(chunk.canvas, sx, sy, drawW, drawH);
+        }
+      }
+
+      // 4,000 x 2,500 월드 외곽 테두리
+      const bx = Math.floor((0 - camera.x) * scale + centerScreenX);
+      const by = Math.floor((0 - camera.y) * scale + centerScreenY);
+      const bw = Math.floor(WORLD_W * scale);
+      const bh = Math.floor(WORLD_H * scale);
+      wCtx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      wCtx.lineWidth = 2;
+      wCtx.strokeRect(bx, by, bw, bh);
+
+      // 파티클 렌더링
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const sx = (p.x - camera.x) * scale + centerScreenX;
+        const sy = (p.y - camera.y) * scale + centerScreenY;
+        wCtx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        wCtx.fillStyle = p.color;
+        const pSize = Math.max(2, scale * 0.65);
+        wCtx.fillRect(sx - pSize * 0.5, sy - pSize * 0.5, pSize, pSize);
+      }
+      wCtx.globalAlpha = 1;
+
+      // 바운스 공 렌더링
+      const ballR = Math.max(4, (0.6 + game.upgrades.ballPower * 0.14) * scale);
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        const sx = (b.x - camera.x) * scale + centerScreenX;
+        const sy = (b.y - camera.y) * scale + centerScreenY;
+        if (sx < -20 || sx > width + 20 || sy < -20 || sy > height + 20) continue;
+
+        wCtx.beginPath();
+        wCtx.arc(sx, sy, ballR, 0, Math.PI * 2);
+        wCtx.fillStyle = '#ffffff';
+        wCtx.fill();
+        wCtx.lineWidth = 1.6;
+        wCtx.strokeStyle = `hsl(${b.hue}, 95%, 60%)`;
+        wCtx.stroke();
+      }
+
+      // 클리어 후 골드 픽셀 발견 위치 글로우 링 & 십자선 마커 렌더링
+      if (game.cleared) {
+        const gx = (goldX + 0.5 - camera.x) * scale + centerScreenX;
+        const gy = (goldY + 0.5 - camera.y) * scale + centerScreenY;
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.006);
+        const outerR = 16 + pulse * 14;
+        const innerR = Math.max(4, scale * 1.5);
+
+        wCtx.save();
+
+        // 외곽 글로우 파동 원
+        wCtx.beginPath();
+        wCtx.arc(gx, gy, outerR, 0, Math.PI * 2);
+        wCtx.fillStyle = `rgba(250, 204, 21, ${0.12 + pulse * 0.14})`;
+        wCtx.fill();
+        wCtx.lineWidth = 2;
+        wCtx.strokeStyle = `rgba(250, 204, 21, ${0.65 + pulse * 0.35})`;
+        wCtx.stroke();
+
+        // 내부 황금 코어 링
+        wCtx.beginPath();
+        wCtx.arc(gx, gy, innerR, 0, Math.PI * 2);
+        wCtx.fillStyle = '#facc15';
+        wCtx.fill();
+        wCtx.lineWidth = 1.5;
+        wCtx.strokeStyle = '#ffffff';
+        wCtx.stroke();
+
+        // 정밀 십자선
+        const crossLen = outerR + 10;
+        wCtx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+        wCtx.lineWidth = 1.4;
+        wCtx.beginPath();
+        wCtx.moveTo(gx - crossLen, gy);
+        wCtx.lineTo(gx - innerR - 3, gy);
+        wCtx.moveTo(gx + innerR + 3, gy);
+        wCtx.lineTo(gx + crossLen, gy);
+        wCtx.moveTo(gx, gy - crossLen);
+        wCtx.lineTo(gx, gy - innerR - 3);
+        wCtx.moveTo(gx, gy + innerR + 3);
+        wCtx.lineTo(gx, gy + crossLen);
+        wCtx.stroke();
+
+        // 좌표 라벨 배지
+        const label = `👑 GOLD (${goldX}, ${goldY})`;
+        wCtx.font = '800 12px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
+        const textW = wCtx.measureText(label).width;
+        const boxW = textW + 14;
+        const boxH = 22;
+        const boxX = gx - boxW * 0.5;
+        const boxY = gy - outerR - boxH - 8;
+
+        wCtx.fillStyle = 'rgba(9, 13, 22, 0.92)';
+        wCtx.strokeStyle = '#facc15';
+        wCtx.lineWidth = 1.5;
+        wCtx.beginPath();
+        if (wCtx.roundRect) {
+          wCtx.roundRect(boxX, boxY, boxW, boxH, 6);
+        } else {
+          wCtx.rect(boxX, boxY, boxW, boxH);
+        }
+        wCtx.fill();
+        wCtx.stroke();
+
+        wCtx.fillStyle = '#facc15';
+        wCtx.textAlign = 'center';
+        wCtx.textBaseline = 'middle';
+        wCtx.fillText(label, gx, boxY + boxH * 0.5);
+
+        wCtx.restore();
+      }
+    }
+
+    function renderMinimap() {
+      const w = minimapCanvas.width;  // 200
+      const h = minimapCanvas.height; // 125
+
+      if (minimapDirty) {
+        mCacheCtx.fillStyle = '#091124';
+        mCacheCtx.fillRect(0, 0, w, h);
+
+        const cellW = w / CHUNKS_X;
+        const cellH = h / CHUNKS_Y;
+
+        for (let cy = 0; cy < CHUNKS_Y; cy++) {
+          for (let cx = 0; cx < CHUNKS_X; cx++) {
+            const broken = minimapBrokenCount[cy * CHUNKS_X + cx];
+            if (broken > 0) {
+              const ratio = Math.min(1, broken / 2500);
+              mCacheCtx.fillStyle = `rgba(56, 189, 248, ${0.3 + ratio * 0.7})`;
+              mCacheCtx.fillRect(cx * cellW, cy * cellH, cellW, cellH);
+            }
+          }
+        }
+        minimapDirty = false;
+      }
+
+      mCtx.clearRect(0, 0, w, h);
+      mCtx.drawImage(minimapCache, 0, 0);
+
+      mCtx.fillStyle = '#ffffff';
+      for (let i = 0; i < balls.length; i++) {
+        const bx = (balls[i].x / WORLD_W) * w;
+        const by = (balls[i].y / WORLD_H) * h;
+        mCtx.fillRect(bx - 1, by - 1, 2.2, 2.2);
+      }
+
+      // 클리어 후 미니맵에도 골드 픽셀 발견 위치 강조 표시
+      if (game.cleared) {
+        const gx = (goldX / WORLD_W) * w;
+        const gy = (goldY / WORLD_H) * h;
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
+
+        mCtx.save();
+        mCtx.beginPath();
+        mCtx.arc(gx, gy, 5 + pulse * 4, 0, Math.PI * 2);
+        mCtx.strokeStyle = 'rgba(250, 204, 21, 0.95)';
+        mCtx.lineWidth = 1.5;
+        mCtx.stroke();
+
+        mCtx.beginPath();
+        mCtx.arc(gx, gy, 2.5, 0, Math.PI * 2);
+        mCtx.fillStyle = '#facc15';
+        mCtx.fill();
+        mCtx.restore();
+      }
+
+      const viewW = Math.max(8, Math.min(w, ((stageCssW / camera.zoom) / WORLD_W) * w));
+      const viewH = Math.max(5, Math.min(h, ((stageCssH / camera.zoom) / WORLD_H) * h));
+      const camX = Math.max(0, Math.min(w - viewW, (camera.x / WORLD_W) * w - viewW * 0.5));
+      const camY = Math.max(0, Math.min(h - viewH, (camera.y / WORLD_H) * h - viewH * 0.5));
+
+      mCtx.strokeStyle = '#facc15';
+      mCtx.lineWidth = 1.6;
+      mCtx.strokeRect(camX, camY, viewW, viewH);
+    }
+
+    // ==========================================
+    // 카메라 시야 조절 & 드래그 (직접 픽셀 파괴 불가)
+    // ==========================================
+    function cancelCameraTween() {
+      camera.targetX = null;
+      camera.targetY = null;
+      camera.targetZoom = null;
+    }
+
+    function toggleFullMapView() {
+      cancelCameraTween();
+      if (camera.isFullView) {
+        if (game.cleared) {
+          camera.x = goldX;
+          camera.y = goldY;
+          camera.zoom = 1.6;
+        } else if (balls.length > 0) {
+          camera.x = balls[0].x;
+          camera.y = balls[0].y;
+          camera.zoom = 5.5;
+        } else {
+          camera.x = WORLD_W * 0.5;
+          camera.y = WORLD_H * 0.5;
+          camera.zoom = 5.5;
+        }
+        camera.isFullView = false;
+        document.getElementById('view-toggle-label').textContent = '전체 맵 보기';
+      } else {
+        fitFullMap();
+      }
+      renderWorld();
+      renderMinimap();
+    }
+
+    function adjustZoom(factor) {
+      cancelCameraTween();
+      const minZ = getFitMapZoom() * 0.85;
+      camera.zoom = Math.max(minZ, Math.min(28, camera.zoom * factor));
+      camera.isFullView = camera.zoom <= getFitMapZoom() * 1.15;
+      document.getElementById('view-toggle-label').textContent = camera.isFullView ? '확대 보기' : '전체 맵 보기';
+      renderWorld();
+      renderMinimap();
+    }
+
+    let isWorldDragging = false;
+    let worldDragMoved = false;
+    let prevPx = 0;
+    let prevPy = 0;
+
+    worldCanvas.addEventListener('pointerdown', (e) => {
+      cancelCameraTween();
+      isWorldDragging = true;
+      worldDragMoved = false;
+      prevPx = e.clientX;
+      prevPy = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!isWorldDragging) return;
+      const dx = e.clientX - prevPx;
+      const dy = e.clientY - prevPy;
+      if (Math.hypot(dx, dy) > 4) {
+        worldDragMoved = true;
+      }
+      camera.x = Math.max(0, Math.min(WORLD_W, camera.x - dx / camera.zoom));
+      camera.y = Math.max(0, Math.min(WORLD_H, camera.y - dy / camera.zoom));
+      prevPx = e.clientX;
+      prevPy = e.clientY;
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (isWorldDragging && !worldDragMoved && e.target === worldCanvas) {
+        if (!game.started && !game.cleared) {
+          const rect = worldCanvas.getBoundingClientRect();
+          const wx = Math.floor(camera.x + (e.clientX - rect.left - rect.width * 0.5) / camera.zoom);
+          const wy = Math.floor(camera.y + (e.clientY - rect.top - rect.height * 0.5) / camera.zoom);
+          const sx = Math.max(5, Math.min(WORLD_W - 5, wx));
+          const sy = Math.max(5, Math.min(WORLD_H - 5, wy));
+
+          game.started = true;
+          game.startTime = performance.now();
+          document.getElementById('intro-banner').classList.add('hidden');
+          syncPermanentBalls(sx, sy);
+          playUiSound(720);
+          renderUpgradeDock();
+        }
+      }
+      isWorldDragging = false;
+    });
+
+    worldCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      adjustZoom(e.deltaY < 0 ? 1.25 : 1 / 1.25);
+    }, { passive: false });
+
+    // 작은 지도(미니맵) 드래그 및 클릭으로 메인 카메라 이동
+    const minimapFrame = document.getElementById('minimap-frame');
+    let isMinimapDragging = false;
+
+    function moveCameraFromMinimap(clientX, clientY) {
+      cancelCameraTween();
+      const rect = minimapCanvas.getBoundingClientRect();
+      const rx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const ry = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+      camera.x = rx * WORLD_W;
+      camera.y = ry * WORLD_H;
+      renderWorld();
+      renderMinimap();
+    }
+
+    minimapFrame.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      isMinimapDragging = true;
+      minimapFrame.setPointerCapture(e.pointerId);
+      moveCameraFromMinimap(e.clientX, e.clientY);
+    });
+
+    minimapFrame.addEventListener('pointermove', (e) => {
+      if (!isMinimapDragging) return;
+      e.stopPropagation();
+      moveCameraFromMinimap(e.clientX, e.clientY);
+    });
+
+    minimapFrame.addEventListener('pointerup', (e) => {
+      if (!isMinimapDragging) return;
+      e.stopPropagation();
+      isMinimapDragging = false;
+      if (minimapFrame.hasPointerCapture(e.pointerId)) {
+        minimapFrame.releasePointerCapture(e.pointerId);
+      }
+    });
+
+    // ==========================================
+    // 하단 5종 업그레이드 그리드 UI & HUD 갱신
+    // ==========================================
+    function getUpgradeCost(u) {
+      return Math.floor(u.baseCost * Math.pow(u.mult, game.upgrades[u.key]));
+    }
+
+    function buyUpgrade(key) {
+      const u = UPGRADE_LIST.find(item => item.key === key);
+      if (!u) return;
+      const lvl = game.upgrades[key];
+      if (lvl >= u.max) return;
+      const cost = getUpgradeCost(u);
+      if (game.money < cost) return;
+
+      game.money -= cost;
+      game.upgrades[key]++;
+
+      if (key === 'ballCount') {
+        if (!game.started && !game.cleared) {
+          game.started = true;
+          game.startTime = performance.now();
+          document.getElementById('intro-banner').classList.add('hidden');
+        }
+        syncPermanentBalls(camera.x, camera.y);
+      }
+
+      playUiSound(660);
+      renderUpgradeDock();
+      updateHud(60);
+    }
+
+    function renderUpgradeDock() {
+      const grid = document.getElementById('upgrade-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      UPGRADE_LIST.forEach(u => {
+        const lvl = game.upgrades[u.key];
+        const isMax = lvl >= u.max;
+        const cost = getUpgradeCost(u);
+        const canBuy = !isMax && game.money >= cost;
+
+        const card = document.createElement('div');
+        card.className = 'upgrade-card';
+        card.innerHTML = `
+          <div>
+            <div class="card-top">
+              <div class="card-title-group">
+                <div class="card-icon">${u.icon}</div>
+                <span class="card-name">${u.name}</span>
+              </div>
+              <span class="card-lvl">Lv.${lvl}</span>
+            </div>
+            <div class="card-desc">${u.desc}</div>
+            <div class="card-stat">${u.stat(lvl)}</div>
+          </div>
+          <button
+            class="buy-btn"
+            id="upg-btn-${u.key}"
+            onclick="buyUpgrade('${u.key}')"
+            ${canBuy ? '' : 'disabled'}
+          >
+            ${isMax ? 'MAX' : `${formatNum(cost)} G`}
+          </button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function updateHud(fps = 60) {
+      document.getElementById('hud-money').textContent = `${formatNum(game.money)} G`;
+      document.getElementById('hud-broken').textContent = `${game.brokenPixels.toLocaleString()} / 10,000,000`;
+      const ballsEl = document.getElementById('hud-balls');
+      if (ballsEl) ballsEl.textContent = `${balls.length} / ${MAX_ACTIVE_BALLS}`;
+      document.getElementById('hud-coord').textContent = `${Math.floor(camera.x)}, ${Math.floor(camera.y)}`;
+      document.getElementById('hud-fps').textContent = `${fps} FPS`;
+
+      const now = performance.now();
+      recentEarnings = recentEarnings.filter(item => now - item.t <= 2000);
+      const gps = recentEarnings.reduce((sum, item) => sum + item.amt, 0) / 2;
+      document.getElementById('hud-gps').textContent = `+${formatNum(gps)} G/초`;
+
+      UPGRADE_LIST.forEach(u => {
+        const btn = document.getElementById(`upg-btn-${u.key}`);
+        if (!btn) return;
+        const lvl = game.upgrades[u.key];
+        const isMax = lvl >= u.max;
+        const cost = getUpgradeCost(u);
+        btn.disabled = isMax || game.money < cost;
+      });
+    }
+
+    // ==========================================
+    // 승리 모달, 위치 보기 모드 및 게임 재시작
+    // ==========================================
+    function triggerVictory() {
+      game.cleared = true;
+      game.inspectingGold = false;
+      playVictorySound();
+
+      const elapsed = Math.max(1, Math.floor((performance.now() - game.startTime) / 1000));
+      const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const s = String(elapsed % 60).padStart(2, '0');
+
+      document.getElementById('res-time').textContent = `${m}분 ${s}초`;
+      document.getElementById('res-broken').textContent = `${game.brokenPixels.toLocaleString()} px`;
+      document.getElementById('res-gold').textContent = `${formatNum(game.totalGoldEarned)} G`;
+      document.getElementById('res-balls').textContent = `${balls.length}개`;
+      document.getElementById('inspect-coord-text').textContent = `👑 골드 픽셀 발견 위치: (${goldX}, ${goldY})`;
+
+      setTimeout(() => {
+        document.getElementById('victory-modal').classList.add('open');
+      }, 550);
+    }
+
+    function viewGoldenLocation() {
+      game.inspectingGold = true;
+      document.getElementById('victory-modal').classList.remove('open');
+      document.getElementById('inspect-banner').classList.add('open');
+
+      camera.targetX = goldX + 0.5;
+      camera.targetY = goldY + 0.5;
+      camera.targetZoom = 1.6;
+      camera.isFullView = false;
+      document.getElementById('view-toggle-label').textContent = '전체 맵 보기';
+      playUiSound(760);
+    }
+
+    function reopenVictoryModal() {
+      game.inspectingGold = false;
+      document.getElementById('inspect-banner').classList.remove('open');
+      document.getElementById('victory-modal').classList.add('open');
+      playUiSound(640);
+    }
+
+    function restartGame() {
+      chunks.fill(null);
+      minimapBrokenCount.fill(0);
+      minimapDirty = true;
+      balls = [];
+      particles = [];
+      recentEarnings = [];
+      cancelCameraTween();
+
+      game = {
+        money: 0,
+        totalGoldEarned: 0,
+        brokenPixels: 0,
+        started: false,
+        cleared: false,
+        inspectingGold: false,
+        startTime: 0,
+        soundOn: game.soundOn,
+        upgrades: {
+          ballCount: 0,
+          ballSpeed: 0,
+          ballPower: 0,
+          pixelValue: 0,
+          ballSplit: 0
+        }
+      };
+
+      placeHiddenGoldPixel();
+      renderUpgradeDock();
+      fitFullMap();
+
+      document.getElementById('victory-modal').classList.remove('open');
+      document.getElementById('inspect-banner').classList.remove('open');
+      document.getElementById('intro-banner').classList.remove('hidden');
+
+      updateHud(60);
+      renderWorld();
+      renderMinimap();
+    }
+
+    // ==========================================
+    // 메인 60FPS 애니메이션 루프 & 즉시 초기화 보장
+    // ==========================================
+    let lastTime = 0;
+    let hudAccum = 0;
+    let frameCounter = 0;
+    let fpsAccum = 0;
+    let measuredFps = 60;
+    let loopStarted = false;
+
+    function updateCameraTween(dt) {
+      if (camera.targetX === null) return;
+      const ease = 1 - Math.exp(-8 * dt);
+      camera.x += (camera.targetX - camera.x) * ease;
+      camera.y += (camera.targetY - camera.y) * ease;
+      camera.zoom += (camera.targetZoom - camera.zoom) * ease;
+
+      if (
+        Math.abs(camera.targetX - camera.x) < 0.5 &&
+        Math.abs(camera.targetY - camera.y) < 0.5 &&
+        Math.abs(camera.targetZoom - camera.zoom) < 0.01
+      ) {
+        camera.x = camera.targetX;
+        camera.y = camera.targetY;
+        camera.zoom = camera.targetZoom;
+        cancelCameraTween();
+      }
+    }
+
+    function loop(ts) {
+      if (!lastTime) lastTime = ts;
+      const dt = Math.min(0.05, (ts - lastTime) / 1000);
+      lastTime = ts;
+
+      frameCounter++;
+      fpsAccum += dt;
+      if (fpsAccum >= 0.5) {
+        measuredFps = Math.min(60, Math.round(frameCounter / fpsAccum));
+        frameCounter = 0;
+        fpsAccum = 0;
+      }
+
+      updateSimulation(dt);
+      updateCameraTween(dt);
+      renderWorld();
+
+      hudAccum += dt;
+      if (hudAccum >= 0.08) {
+        hudAccum = 0;
+        renderMinimap();
+        updateHud(measuredFps);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    function bootstrapGame() {
+      placeHiddenGoldPixel();
+      renderUpgradeDock();
+      measureStageDimensions();
+      fitFullMap();
+      updateHud(60);
+      renderWorld();
+      renderMinimap();
+
+      if (!loopStarted) {
+        loopStarted = true;
+        requestAnimationFrame(loop);
+      }
+    }
+
+    function handleViewportResize() {
+      measureStageDimensions();
+      if (camera.isFullView) {
+        fitFullMap();
+      }
+      renderWorld();
+      renderMinimap();
+    }
+
+    if (typeof ResizeObserver !== 'undefined' && viewportStage) {
+      const ro = new ResizeObserver(() => {
+        handleViewportResize();
+      });
+      ro.observe(viewportStage);
+    }
+
+    window.addEventListener('resize', handleViewportResize);
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootstrapGame);
+    } else {
+      bootstrapGame();
+    }
+
+    window.addEventListener('load', () => {
+      handleViewportResize();
+    });
+  </script>
+</body>
+</html>
+```
